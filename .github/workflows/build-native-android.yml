@@ -31,14 +31,31 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Use preinstalled Android SDK
+      - name: Locate Android SDK tools
+        shell: bash
         run: |
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          yes | sdkmanager --licenses
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+          SDKMANAGER="$(find "$SDK_ROOT" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager was not found under $SDK_ROOT"
+            echo "Available Android SDK directories:"
+            ls -la /usr/local/lib/android /opt/android-sdk /usr/local/share/android-sdk 2>/dev/null || true
+            exit 1
+          fi
+
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+
+      - name: Accept Android SDK licenses
+        run: yes | "$SDKMANAGER" --licenses
 
       - name: Install Android packages
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        run: "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build debug APK
         working-directory: android-native
@@ -47,7 +64,8 @@ jobs:
       - name: Package Kotlin and Java source
         run: |
           mkdir -p dist
-          zip -r dist/erd-ai-kotlin-java-source.zip android-native             -x "android-native/.gradle/*" "android-native/app/build/*"
+          zip -r dist/erd-ai-kotlin-java-source.zip android-native \
+            -x "android-native/.gradle/*" "android-native/app/build/*"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
