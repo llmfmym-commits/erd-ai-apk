@@ -54,8 +54,8 @@ jobs:
       - name: Accept Android SDK licenses and install packages
         shell: bash
         run: |
-          set -euxo pipefail
-          yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses
+          set -eu
+          yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses || true
           sdkmanager --sdk_root="$ANDROID_SDK_ROOT" \
             "platform-tools" \
             "platforms;android-35" \
